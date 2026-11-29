@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.env
+.env.local
+*.log
+.DS_Store
+coverage/
+
+# Any other settings file (only the examples are shared)
+.env.*
+!.env.example
+!.env.docker.example

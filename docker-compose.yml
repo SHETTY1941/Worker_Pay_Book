@@ -1,0 +1,52 @@
+# Local setup in one command: the app + a MongoDB that supports transactions.
+#   docker compose up --build        -> open http://localhost:5000
+#   docker compose down              -> stop (data is kept in the "mongo-data" volume)
+#
+# Optional settings come from a .env file next to this file (see .env.docker.example),
+# e.g. SETUP_CODE, GOOGLE_CLIENT_ID, BREVO_API_KEY, MAIL_FROM or SMTP_* for email.
+
+services:
+  mongo:
+    image: mongo:8.0
+    # A one-member replica set, so the app can use real transactions.
+    command: ["--replSet", "rs0", "--bind_ip_all"]
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      # First run: starts the replica set. Reports healthy only once MongoDB accepts writes,
+      # so the app never starts before the database is really ready.
+      test: ["CMD", "mongosh", "--quiet", "--eval", "try { rs.status() } catch (e) { rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'mongo:27017' }] }) } quit(db.hello().isWritablePrimary ? 0 : 1)"]
+      interval: 5s
+      timeout: 10s
+      start_period: 20s
+      retries: 30
+    restart: unless-stopped
+
+  app:
+    build: .
+    image: worker-pay-book:latest
+    init: true
+    depends_on:
+      mongo:
+        condition: service_healthy
+    ports:
+      - "${APP_PORT:-5000}:5000"
+    environment:
+      NODE_ENV: production
+      PORT: "5000"
+      # Uses the MongoDB above. To use Atlas instead, set MONGO_URI in .env.
+      MONGO_URI: ${MONGO_URI:-mongodb://mongo:27017/construction_workers?replicaSet=rs0}
+      CLIENT_URL: ${CLIENT_URL:-http://localhost:5000}
+      # Needed once, to create the admin account on first visit.
+      SETUP_CODE: ${SETUP_CODE:-local-setup-code}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      BREVO_API_KEY: ${BREVO_API_KEY:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+    restart: unless-stopped
+
+volumes:
+  mongo-data:

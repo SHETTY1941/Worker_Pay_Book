@@ -1,0 +1,29 @@
+# One-click deploy on Render: New > Blueprint > pick this repository.
+# Render builds the app, then runs one web service that serves both the API and the pages.
+services:
+  - type: web
+    name: worker-pay-book
+    runtime: node
+    plan: free
+    buildCommand: npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      # Your MongoDB Atlas connection string (Render asks for it while creating the service)
+      - key: MONGO_URI
+        sync: false
+      # Needed once, to create the admin account on first visit. Render generates a long random one;
+      # find it later under the service's Environment tab.
+      - key: SETUP_CODE
+        generateValue: true
+      # Email for "Forgot PIN": Brevo works on Render's free plan (Gmail SMTP is blocked there)
+      - key: BREVO_API_KEY
+        sync: false
+      - key: MAIL_FROM
+        sync: false
+      # Optional: Sign in with Google
+      - key: GOOGLE_CLIENT_ID
+        sync: false
